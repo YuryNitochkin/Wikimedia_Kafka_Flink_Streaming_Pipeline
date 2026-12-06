@@ -2,10 +2,15 @@
 __pycache__/
 *.py[codz]
 *$py.class
+jars/
 
 # C extensions
 *.so
-
+.env
+flink-job/target/
+*:Zone.Identifier
+.idea/
+*.iml
 # Distribution / packaging
 .Python
 build/
