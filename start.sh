@@ -23,10 +23,25 @@ echo "2. Setting permissions for Metabase data..."
 mkdir -p ./metabase-data/metabase.db
 chmod -R a+rwX ./metabase-data 2>/dev/null || sudo chmod -R a+rwX ./metabase-data
 
-echo "3. Starting Docker Compose services..."
+if [ ! -f "$JAR_PATH" ]; then
+    echo "3. Building Flink JAR via Maven container..."
+    mkdir -p ./jars
+    docker run --rm \
+      -v "$(pwd)/flink-job:/usr/src/mymaven" \
+      -v "${HOME}/.m2:/root/.m2" \
+      -w /usr/src/mymaven \
+      maven:3.9-eclipse-temurin-17 \
+      mvn clean package -DskipTests
+    cp ./flink-job/target/flink-wikimedia-job-1.0-SNAPSHOT.jar "$JAR_PATH"
+else
+    echo "3. Flink JAR already exists, skipping build..."
+fi
+
+echo "4. Starting Docker Compose services..."
 docker compose up -d
 
-echo -n "4. Waiting for Flink JobManager and TaskManager slots to be ready"
+echo -n "5. Waiting for Flink JobManager and TaskManager slots to be ready"
+
 while true; do
     SLOTS=$(curl -s http://localhost:8081/overview 2>/dev/null | python3 -c "import sys, json; print(json.load(sys.stdin).get('slots-available', 0))" 2>/dev/null || echo 0)
     if [ "${SLOTS:-0}" -ge 1 ] 2>/dev/null; then
@@ -37,7 +52,7 @@ while true; do
     sleep 2
 done
 
-echo "5. Uploading and starting Flink job..."
+echo "6. Uploading and starting Flink job..."
 JAR_ID=$(curl -sSf -X POST -H "Expect:" -F "jarfile=@${JAR_PATH}" http://localhost:8081/jars/upload | python3 -c "
 import sys, json
 filename = json.load(sys.stdin)['filename']
